@@ -1,4 +1,3 @@
-
 from app.schemas.order_schemas import OrderUpdateStatus,OrderCreate,OrderUpdate
 from sqlalchemy.orm import Session
 from app.models.user import User
@@ -10,6 +9,7 @@ from app.services.driver_service import valid_driver
 from app.enums.order import OrderStatus,OrderType
 from app.services.history_service import create_history
 from app.services.assignment_service import create_assignment,cancel_assignment
+from app.enums.user_enum import UserEnum
 
 def create_order (db : Session, user: User,data: OrderCreate):
     exist_user(db,user.id)
@@ -244,3 +244,44 @@ def valid_order_cancel_driver (db:Session,order_id:int):
             status_code=400,
             detail="can't make the order avilable again"
         )
+
+
+def get_all_orders_admin(
+    db: Session,
+    status: OrderStatus | None = None,
+    order_id: int | None = None
+):
+    query = db.query(Order)
+
+    if status is not None:
+        query = query.filter(Order.status == status)
+
+    if order_id is not None:
+        query = query.filter(Order.id == order_id)
+
+    return query.order_by(Order.created_at.desc()).all()
+
+def get_order_details(db: Session, user: User, order_id: int):
+    query = db.query(Order).filter(Order.id == order_id)
+
+    if user.role == UserEnum.Customer:
+        query = query.filter(Order.order_owner_id == user.id)
+
+    elif user.role == UserEnum.Driver:
+        query = query.filter(Order.driver_id == user.id)
+
+    elif user.role != UserEnum.Admin:
+        raise HTTPException(
+            status_code=404,
+            detail="order not found"
+        )
+
+    order = query.first()
+
+    if order is None:
+        raise HTTPException(
+            status_code=404,
+            detail="order not found"
+        )
+
+    return order
