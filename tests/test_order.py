@@ -315,3 +315,100 @@ def test_make_order_avilable_again_failed(client,token_driver_default,completed_
 
     assert r.status_code == 400
     assert r.json()["detail"] == "can't make the order avilable again"
+
+
+def test_get_all_orders_admin_successful(client, admin_token, pending_order_local):
+    r = client.get(
+        "/orders/admin",
+        headers={"Authorization": f"Bearer {admin_token}"}
+    )
+
+    assert r.status_code == 200
+    assert len(r.json()) > 0
+
+    order = next(
+        item for item in r.json()
+        if item["id"] == pending_order_local
+    )
+
+    assert order["status"] == "pending"
+    assert "order_owner_id" in order
+    assert "driver_id" in order
+    assert "trip_id" in order
+
+
+def test_get_all_orders_admin_filter_status(client, admin_token, pending_order_local):
+    r = client.get(
+        "/orders/admin",
+        params={"status": "pending"},
+        headers={"Authorization": f"Bearer {admin_token}"}
+    )
+
+    assert r.status_code == 200
+    assert all(
+        order["status"] == "pending"
+        for order in r.json()
+    )
+
+
+def test_get_all_orders_admin_filter_order_id(client, admin_token, pending_order_local):
+    r = client.get(
+        "/orders/admin",
+        params={"order_id": pending_order_local},
+        headers={"Authorization": f"Bearer {admin_token}"}
+    )
+
+    assert r.status_code == 200
+    assert len(r.json()) == 1
+    assert r.json()[0]["id"] == pending_order_local
+
+def test_get_all_orders_admin_forbidden(client, user_token):
+    r = client.get(
+        "/orders/admin",
+        headers={"Authorization": f"Bearer {user_token}"}
+    )
+
+    assert r.status_code == 403
+
+def test_get_order_details_customer_successful(
+    client, user_token, pending_order_local
+):
+    r = client.get(
+        f"/orders/{pending_order_local}",
+        headers={"Authorization": f"Bearer {user_token}"}
+    )
+
+    assert r.status_code == 200
+    assert r.json()["id"] == pending_order_local
+
+
+def test_get_order_details_admin_successful(
+    client, admin_token, pending_order_local
+):
+    r = client.get(
+        f"/orders/{pending_order_local}",
+        headers={"Authorization": f"Bearer {admin_token}"}
+    )
+
+    assert r.status_code == 200
+    assert r.json()["id"] == pending_order_local
+
+
+def test_get_order_details_driver_not_assigned(
+    client, token_driver_default, pending_order_local
+):
+    r = client.get(
+        f"/orders/{pending_order_local}",
+        headers={"Authorization": f"Bearer {token_driver_default}"}
+    )
+
+    assert r.status_code == 404
+
+
+def test_get_order_details_not_found(client, user_token):
+    r = client.get(
+        "/orders/999999",
+        headers={"Authorization": f"Bearer {user_token}"}
+    )
+
+    assert r.status_code == 404
