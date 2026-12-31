@@ -1,3 +1,4 @@
+
 # Relo API
 
 A production-oriented Delivery Management REST API built with FastAPI, PostgreSQL, and SQLAlchemy, designed to model real-world delivery workflows with a strong focus on reliability, data integrity, and backend engineering best practices.
@@ -8,7 +9,6 @@ The project includes a Dockerized development and testing environment, database 
 
 Key focus areas: REST API design, secure authentication and authorization, transactional consistency, concurrency control, automated testing, containerization, and cloud deployment.
 
-
 ---
 
 ## Features
@@ -17,11 +17,13 @@ Key focus areas: REST API design, secure authentication and authorization, trans
 - Role-based authorization (RBAC)
 - Customer, Driver, and Admin roles
 - User registration and login
+- Authenticated user profile endpoint with driver information
 - Driver application workflow
 - Admin application review
 - Local and route delivery orders
 - Automatic driver assignment
 - Driver assignment acceptance
+- Assignment responses include delivery order details for drivers
 - Local, Flexible, and Trip driver modes
 - Route-based trip matching
 - Delivery order status management
@@ -84,7 +86,6 @@ Relo API is built around three main types of users:
               Reviews Applications
               & Manages Operations
 
-
 ## User Roles
 
 ### Customer
@@ -93,6 +94,7 @@ Customers can:
 
 * Register an account
 * Log in
+* View their authenticated profile
 * Create delivery orders
 * View their orders
 * Cancel eligible orders
@@ -104,7 +106,8 @@ Customers can:
 Drivers can:
 
 * Log in
-* Receive delivery assignments
+* View their authenticated profile and driver information
+* Receive delivery assignments with delivery order details
 * Accept available assignments
 * Handle assigned deliveries
 * Operate using different driver modes
@@ -136,6 +139,16 @@ Authentication and authorization are separated:
 
 Role-based authorization is used for customer, driver, and administrator operations.
 
+### Authenticated User Profile
+
+The API provides an endpoint for retrieving the authenticated user's profile:
+
+```http
+GET /users/me
+```
+
+The response includes the user's basic information and, when applicable, associated driver information.
+
 ---
 
 # Delivery Orders
@@ -155,7 +168,7 @@ A local order contains:
 
 Example:
 
-
+```json
 {
   "type": "LOCAL",
   "operating_area": "NABLUS",
@@ -163,7 +176,7 @@ Example:
   "address_delivery": "Example delivery address",
   "description": "Package description"
 }
-
+```
 
 ## Route Orders
 
@@ -179,7 +192,7 @@ A route order contains:
 
 Example:
 
-
+```json
 {
   "type": "ROUTE",
   "route_from": "NABLUS",
@@ -188,7 +201,7 @@ Example:
   "address_delivery": "Example delivery address",
   "description": "Package description"
 }
-
+```
 
 The order schemas use a discriminated union based on the `type` field, allowing each order type to have its own required fields.
 
@@ -204,9 +217,9 @@ A Local driver handles local orders within their configured operating area.
 
 A Local driver can accept a local order only when:
 
-
+```text
 Driver operating area == Order operating area
-
+```
 
 ## FLEXIBLE
 
@@ -223,11 +236,11 @@ A Trip driver handles route orders through planned trips.
 
 A Trip driver can be matched with a route order when the driver's planned trip matches:
 
-
+```text
 Trip route_from == Order route_from
 Trip route_to   == Order route_to
 Trip status     == PLANNED
-
+```
 
 ---
 
@@ -237,12 +250,12 @@ When a delivery order is created, the system finds eligible drivers and creates 
 
 Assignments initially have a waiting state.
 
-
+```text
 WAITING
    |
    v
 TAKEN
-
+```
 
 If an order becomes unavailable, its active assignments are expired.
 
@@ -252,23 +265,25 @@ If an order becomes unavailable, its active assignments are expired.
 
 Eligible drivers:
 
-
+```text
 LOCAL      -> matching operating area
 FLEXIBLE   -> matching operating area
 TRIP       -> not eligible
-
+```
 
 ### Route Order
 
 Eligible drivers:
 
-
+```text
 FLEXIBLE   -> eligible for any route
 TRIP       -> eligible when a planned trip matches the route
 LOCAL      -> not eligible
-
+```
 
 ## Accepting an Assignment
+
+Drivers can retrieve their assignments along with the associated delivery order details.
 
 When a driver accepts an assignment, the system performs several operations together:
 
@@ -289,10 +304,19 @@ A driver cannot have more than 5 active orders at the same time.
 
 The active statuses considered for this limit are:
 
-
+```text
 ACCEPTED
 IN_TRANSIT
+```
 
+### Assignment API Endpoints
+
+```http
+GET /my/assignments
+PUT /assignments/{assignment_id}/accept
+```
+
+Assignment responses include the associated order information, allowing drivers to review delivery details before accepting an assignment.
 
 ---
 
@@ -300,7 +324,7 @@ IN_TRANSIT
 
 A typical order lifecycle is:
 
-
+```text
 PENDING
    |
    v
@@ -311,7 +335,7 @@ IN_TRANSIT
    |
    v
 DELIVERED
-
+```
 
 Orders can also enter other states such as cancellation or error states according to the business rules.
 
@@ -323,13 +347,13 @@ Customers can cancel eligible orders.
 
 When an order is cancelled:
 
-
+```text
 Order
   |
   +--> status = CANCELLED
   |
   +--> active assignments = EXPIRED
-
+```
 
 The order is then committed to the database.
 
@@ -341,12 +365,12 @@ Administrative status changes require additional details/reasoning.
 
 Example:
 
-
+```json
 {
   "status": "ERROR",
   "more_details": "Reason for changing the order status"
 }
-
+```
 
 The additional details provide context for the administrative status change.
 
@@ -369,6 +393,7 @@ A history record can contain:
 
 Example workflow:
 
+```text
 Order status changes
         |
         v
@@ -376,7 +401,7 @@ Create History Record
         |
         v
 Persist History Record
-
+```
 
 This allows the system to maintain a record of important order status changes.
 
@@ -398,7 +423,7 @@ An application contains information such as:
 
 Example:
 
-
+```json
 {
   "vehicle_type": "TRUCK",
   "vehicle_model": "XX",
@@ -409,18 +434,20 @@ Example:
   "preferred_route_to": null,
   "description": "Additional information"
 }
+```
 
 ## Application Lifecycle
 
 Applications follow a review workflow:
 
+```text
 PENDING
    |
    +----------------+
    |                |
    v                v
 ACCEPTED         REJECTED
-
+```
 
 Only customers are allowed to submit driver applications.
 
@@ -434,10 +461,10 @@ Application input is validated using Pydantic.
 
 For example, the vehicle year has a defined valid range:
 
-
+```text
 Minimum: 1930
 Maximum: Current year
-
+```
 
 Invalid values are rejected during request validation.
 
@@ -484,20 +511,27 @@ Alembic is used to manage database schema changes.
 
 Apply all migrations:
 
+```bash
 alembic upgrade head
+```
 
 Check the current migration:
 
+```bash
 alembic current
+```
 
 Create a new migration after modifying database models:
 
+```bash
 alembic revision --autogenerate -m "describe your change"
+```
 
 Then apply it:
 
+```bash
 alembic upgrade head
-
+```
 
 ---
 
@@ -507,15 +541,15 @@ Operations that modify multiple related records are performed within database tr
 
 The assignment acceptance operation uses SQLAlchemy's row-level locking:
 
-
+```python
 .with_for_update()
-
+```
 
 The order and driver records involved in the critical operation are locked before the final state changes are committed.
 
 This is important because accepting an assignment changes several related pieces of state:
 
-
+```text
 Assignment
     |
     +--> TAKEN
@@ -531,7 +565,7 @@ Order
 Other assignments
     |
     +--> EXPIRED
-
+```
 
 The implementation therefore treats assignment acceptance as a transactional operation rather than as a collection of unrelated database updates.
 
@@ -543,47 +577,51 @@ The application is organized around resource-based routers.
 
 Main resource areas include:
 
-
+```text
 /users
 /orders
-/assignmnts
+/assignments
 /applications
 /trips
 /history
-
+```
 
 ## Authentication
 
-
+```http
 POST /users/register
 POST /users/login
-
+GET /users/me
+```
 
 ## Orders
 
 Representative order operations include:
 
-
+```http
 POST /orders
 GET /orders/...
 PUT /orders/{order_id}/cancel
 PUT /orders/{order_id}/status
 PUT /orders/{order_id}/status/admin
+```
 
 ## Assignments
 
-Driver assignment acceptance:
+Driver assignment operations:
 
-
-PUT /assignmnts/{assignment_id}/accept
-
+```http
+GET /my/assignments
+PUT /assignments/{assignment_id}/accept
+```
 
 ## Applications
 
 Create a driver application:
 
+```http
 POST /applications
-
+```
 
 Administrative application operations provide the review workflow for accepting or rejecting applications.
 
@@ -645,6 +683,7 @@ The service layer handles rules such as:
 
 The application follows a layered backend structure.
 
+```text
 Client
   |
   v
@@ -661,6 +700,7 @@ SQLAlchemy ORM
   |
   v
 PostgreSQL
+```
 
 The main responsibilities are separated into:
 
@@ -717,21 +757,16 @@ Represent domain-specific states such as:
 
 The project follows a modular structure similar to:
 
+```text
 relo-api/
 │
 ├── app/
 │   ├── models/
-│   │
 │   ├── schemas/
-│   │
 │   ├── services/
-│   │
 │   ├── routers/
-│   │
 │   ├── enums/
-│   │
 │   ├── database/
-│   │
 │   └── main.py
 │
 ├── alembic/
@@ -745,6 +780,7 @@ relo-api/
 ├── requirements.txt
 ├── .env.example
 └── README.md
+```
 
 The exact files and modules may vary as the project evolves.
 
@@ -790,8 +826,9 @@ The exact files and modules may vary as the project evolves.
 
 The complete dependency list is available in:
 
+```text
 requirements.txt
-
+```
 
 ---
 
@@ -811,30 +848,36 @@ The project dependencies can be installed from `requirements.txt`.
 
 ## 1. Clone the repository
 
+```bash
 git clone https://github.com/wad-sh/relo-api.git
 cd relo-api
-
+```
 
 ## 2. Create a virtual environment
 
 Windows:
 
+```bash
 python -m venv .venv
-
+```
 
 Activate it using Command Prompt:
 
+```bat
 .venv\Scripts\activate.bat
-
+```
 
 Or PowerShell:
 
+```powershell
 .venv\Scripts\Activate.ps1
+```
 
 ## 3. Install dependencies
 
+```bash
 pip install -r requirements.txt
-
+```
 
 ---
 
@@ -844,6 +887,7 @@ Create a `.env` file in the project root.
 
 Example:
 
+```env
 DATABASE_URL=postgresql+psycopg://username:password@localhost:5432/relo_api
 
 SECRET_KEY=your-secret-key
@@ -851,7 +895,7 @@ SECRET_KEY=your-secret-key
 ALGORITHM=HS256
 
 ACCESS_TOKEN_EXPIRE_MINUTES=30
-
+```
 
 Replace the database credentials and secret key with your own values.
 
@@ -871,8 +915,9 @@ Configure the database connection inside `.env`.
 
 Then run:
 
+```bash
 alembic upgrade head
-
+```
 
 This creates the database schema according to the project's migration history.
 
@@ -882,8 +927,9 @@ This creates the database schema according to the project's migration history.
 
 Start the development server:
 
+```bash
 uvicorn app.main:app --reload
-
+```
 
 The API will normally be available at:
 
@@ -898,7 +944,6 @@ FastAPI automatically generates interactive API documentation.
 ## Swagger UI
 
 http://127.0.0.1:8000/docs
-
 
 ## ReDoc
 
@@ -920,24 +965,29 @@ The project uses pytest for automated testing.
 
 Run the complete test suite:
 
+```bash
 pytest
+```
 
 For verbose output:
 
+```bash
 pytest -v
-
+```
 
 The tests cover important parts of the application, including:
 
 * Authentication
 * Authorization
 * User roles
+* Authenticated user profile retrieval
 * Order creation
 * Order validation
 * Order cancellation
 * Order status updates
 * Driver assignments
 * Assignment acceptance
+* Assignment response details
 * Driver applications
 * Application validation
 * Business rules
@@ -957,6 +1007,7 @@ Examples:
 * Driver successfully accepts an assignment
 * Customer successfully creates an application
 * Admin successfully changes an order status
+* Authenticated user successfully retrieves their profile
 
 ### Failure Cases
 
@@ -998,6 +1049,7 @@ Secret keys and database credentials should never be hard-coded into the source 
 
 A normal delivery operation can be represented as:
 
+```text
 Customer
    |
    | Create delivery order
@@ -1025,12 +1077,13 @@ IN_TRANSIT
    |
    v
 DELIVERED
+```
 
 ---
 
 # Example Driver Application Workflow
 
-
+```text
 Customer
    |
    | Submit application
@@ -1043,7 +1096,7 @@ PENDING
    |                      |
    v                      v
 ACCEPTED               REJECTED
-
+```
 
 ---
 
@@ -1053,11 +1106,12 @@ Expected application and business errors are handled using FastAPI's `HTTPExcept
 
 Examples include:
 
+```text
 401 Unauthorized
 404 Not Found
 409 Conflict
 400 Bad Request
-
+```
 
 Unexpected exceptions are rolled back at the transaction level where appropriate and returned as internal server errors rather than leaving partially committed changes.
 
@@ -1067,26 +1121,13 @@ Unexpected exceptions are rolled back at the transaction level where appropriate
 
 A typical development workflow is:
 
-1. Modify code
-       |
-       v
-2. Update models/schemas/services
-       |
-       v
-3. Create Alembic migration if database changes are required
-       |
-       v
-4. Apply migration
-       |
-       v
-5. Add/update tests
-       |
-       v
-6. Run pytest
-       |
-       v
-7. Commit changes
-
+1. Modify code.
+2. Update models/schemas/services.
+3. Create Alembic migration if database changes are required.
+4. Apply migration.
+5. Add/update tests.
+6. Run pytest.
+7. Commit changes.
 
 ---
 
@@ -1094,14 +1135,17 @@ A typical development workflow is:
 
 When a SQLAlchemy model changes:
 
+```bash
 alembic revision --autogenerate -m "describe the change"
+```
 
 Review the generated migration before applying it.
 
 Then:
 
+```bash
 alembic upgrade head
-
+```
 
 Avoid relying on `Base.metadata.create_all()` as a replacement for migrations in a project where Alembic is being used to manage the schema.
 
@@ -1115,11 +1159,13 @@ Local and route orders do not require the same fields.
 
 Instead of making every field optional, the API uses separate schemas selected by the order type.
 
+```text
 OrderCreate
    |
    +---- LOCAL
    |
    +---- ROUTE
+```
 
 This keeps request validation explicit and prevents invalid combinations of fields.
 
@@ -1146,59 +1192,52 @@ Assignment acceptance modifies several related records and therefore is handled 
 Possible future improvements include:
 
 * Refresh token support
-
 * Pagination
-
 * Filtering and sorting
-
 * Driver availability management
-
 * Customer and driver notifications
-
 * Real-time delivery tracking
-
 * WebSocket support
-
 * Dedicated concurrency/load testing
-
-* CI/CD pipeline
-
-* Production deployment configuration
-
 * API rate limiting
-
 * More extensive integration testing
-
 * Monitoring and logging
-
 * Automated API documentation publishing
 
-
 ---
-## Running with Docker
+
+# Running with Docker
 
 Make sure Docker Desktop is installed and running.
 
-### 1. Clone the repository
+## 1. Clone the repository
 
+```bash
 git clone https://github.com/wad-sh/relo-api
 cd relo-api
+```
 
-### 2. Create the environment file
+## 2. Create the environment file
 
 Copy `.env.example` to `.env` and set your environment variables:
 
+```bash
 cp .env.example .env
+```
 
 On Windows PowerShell:
 
+```powershell
 Copy-Item .env.example .env
+```
 
-### 3. Start the application
+## 3. Start the application
 
 Build the API image and start the API and PostgreSQL services:
 
+```bash
 docker compose up --build
+```
 
 The API will be available at:
 
@@ -1208,33 +1247,45 @@ Swagger API documentation:
 
 http://localhost:8000/docs
 
-### 4. Run database migrations
+## 4. Run database migrations
 
 After the containers are running, apply the Alembic migrations:
 
+```bash
 docker compose exec api alembic upgrade head
+```
 
-### 5. Run tests
+## 5. Run tests
 
 Run the test suite inside the API container:
 
+```bash
 docker compose exec api pytest
+```
 
 ### Stopping the application
 
 To stop the containers while preserving the database data:
 
+```bash
 docker compose stop
+```
 
 To start them again:
 
+```bash
 docker compose start
+```
 
 To remove the containers and network:
 
+```bash
 docker compose down
+```
 
 The PostgreSQL data is stored in a Docker named volume and is preserved by `docker compose down`.
+
+---
 
 ## Deployment & Infrastructure
 
@@ -1278,10 +1329,12 @@ This workflow helps ensure that changes are tested before deployment and that ea
 - Automated API tests using **Pytest**.
 - Separate test database configuration.
 - Dockerized test execution for a consistent environment.
-- Previously recorded test run: **87 tests passed**.
+- Latest test run: **89 tests passed**.
 - Post-deployment HTTP verification to detect unsuccessful deployments.
 
 The project emphasizes reliable data handling through database transactions, row-level locking, input validation, and role-based access control.
+
+---
 
 # Project Status
 
@@ -1292,10 +1345,12 @@ Relo API currently contains the core delivery-management backend, including:
 - Authentication
 - Authorization
 - User roles and role-based access control (RBAC)
+- Authenticated user profile retrieval
 - Driver applications
 - Application review workflow
 - Delivery orders
 - Driver assignments
+- Assignment responses with delivery order details
 - Assignment acceptance with concurrency control
 - Driver modes
 - Trips
@@ -1338,4 +1393,3 @@ https://github.com/wad-sh/relo-api
 This project is currently a personal/portfolio project.
 
 If a formal open-source license is added in the future, this section should be updated accordingly.
-
