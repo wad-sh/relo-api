@@ -1,7 +1,7 @@
 from fastapi import APIRouter,Depends
 from sqlalchemy.orm import Session
 from app.auth.dep import get_current_user
-from app.schemas.user_schemas import UserRegister,UserResponse,UserPhoneUpdate,UserUpdate,UserPasswordUpdate
+from app.schemas.user_schemas import UserRegister,UserResponse,UserPhoneUpdate,UserUpdate,UserPasswordUpdate,UserMeResponse
 from app.database.database import get_db
 from app.schemas.token_schema import Token
 from fastapi.security import OAuth2PasswordRequestForm
@@ -38,3 +38,7 @@ def update_password (data: UserPasswordUpdate, db: Session = Depends(get_db), us
 @user_router.put("/phone",response_model=UserResponse)
 def update_phone_number (data: UserPhoneUpdate, db: Session = Depends(get_db), user: User = Depends(get_current_user)) :
     return update_phone_user(db,user,data)
+
+@user_router.get("/me", response_model=UserMeResponse)
+def get_me(user: User = Depends(get_current_user)):
+    return user
