@@ -273,3 +273,14 @@ def test_update_number_no_change (client,user_token):
     )
     assert r.status_code == 400
     assert r.json()["detail"] == "no change"
+
+def test_get_me_successful(client, user_token):
+    r = client.get(
+        "/users/me",
+        headers={"Authorization": f"Bearer {user_token}"}
+    )
+
+    assert r.status_code == 200
+    assert r.json()["username"] == "tt1"
+    assert r.json()["email"] == "test1@gmail.com"
+    assert r.json()["driver"] is None

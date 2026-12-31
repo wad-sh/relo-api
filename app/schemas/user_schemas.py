@@ -1,5 +1,7 @@
 from pydantic import BaseModel,EmailStr,Field,ConfigDict
 from app.enums.user_enum import UserEnum
+from app.enums.driver_modes import DrivingMode
+from app.enums.route_enum import Governorate
 
 class UserRegister (BaseModel) :
     username : str =Field(
@@ -49,3 +51,13 @@ class UserPasswordUpdate (BaseModel) :
         min_length=8,
         max_length=32,
     )
+
+class DriverMeResponse(BaseModel):
+    mode: DrivingMode
+    local_operating_area: Governorate | None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class UserMeResponse(UserResponse):
+    driver: DriverMeResponse | None = None
