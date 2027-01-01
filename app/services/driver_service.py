@@ -10,7 +10,8 @@ from app.models.order import Order
 from app.enums.order import OrderStatus
 from app.services.user_service import exist_user
 from app.enums.driver_modes import DrivingMode as Mode
-
+from app.enums.user_enum import UserEnum
+from app.enums.route_enum import Governorate
 
 
 
@@ -121,3 +122,85 @@ def valid_driver (db: Session,user: User) :
             status_code=403,
             detail="you are not a driver"
         )
+
+def get_all_drivers_admin(
+    db: Session,
+    mode: Mode | None = None,
+    area: Governorate | None = None,
+    skip: int = 0,
+    limit: int = 20
+):
+    query = (
+    db.query(Driver)
+    .join(User, Driver.id == User.id)
+    .filter(User.role == UserEnum.Driver)
+        )
+
+    if mode is not None:
+        query = query.filter(Driver.mode == mode)
+
+    if area is not None:
+        query = query.filter(
+            Driver.local_operating_area == area
+        )
+
+    total = query.count()
+
+    drivers = (
+        query
+        .order_by(Driver.id.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+
+    items = [
+        {
+            "id": driver.id,
+            "username": driver.user.username,
+            "email": driver.user.email,
+            "phone_number": driver.user.phone_number,
+            "role": driver.user.role,
+            "mode": driver.mode,
+            "local_operating_area": driver.local_operating_area
+        }
+        for driver in drivers
+    ]
+
+    return {
+        "items": items,
+        "total": total,
+        "skip": skip,
+        "limit": limit,
+        "has_next": skip + len(items) < total
+    }
+
+def get_driver_details_admin(
+    db: Session,
+    driver_id: int
+):
+    driver = (
+        db.query(Driver)
+        .join(User, Driver.id == User.id)
+        .filter(
+            Driver.id == driver_id,
+            User.role == UserEnum.Driver
+        )
+        .first()
+    )
+
+    if driver is None:
+        raise HTTPException(
+            status_code=404,
+            detail="driver not found"
+        )
+
+    return {
+        "id": driver.id,
+        "username": driver.user.username,
+        "email": driver.user.email,
+        "phone_number": driver.user.phone_number,
+        "role": driver.user.role,
+        "mode": driver.mode,
+        "local_operating_area": driver.local_operating_area
+    }
