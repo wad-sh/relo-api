@@ -20,3 +20,10 @@ class DriverResponse (BaseModel) :
     mode : DrivingMode
     local_operating_area  : Governorate| None
     model_config = ConfigDict(from_attributes=True)
+
+class AdminDriverListResponse(BaseModel):
+    items: list[DriverResponse]
+    total: int
+    skip: int
+    limit: int
+    has_next: bool

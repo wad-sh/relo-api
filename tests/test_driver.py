@@ -130,3 +130,93 @@ def test_update_area_no_change (client,token_driver_default) :
     )
     assert r.status_code == 400
     assert r.json()["detail"] == "no change"
+
+def test_get_all_drivers_admin_success(
+    client, admin_token, driver_default, driver_default_2
+):
+    r = client.get(
+        "/drivers/admin",
+        headers={"Authorization": f"Bearer {admin_token}"}
+    )
+
+    assert r.status_code == 200
+    data = r.json()
+
+    assert data["total"] == 2
+    assert len(data["items"]) == 2
+    assert data["has_next"] is False
+
+
+def test_get_all_drivers_admin_forbidden(client, user_token):
+    r = client.get(
+        "/drivers/admin",
+        headers={"Authorization": f"Bearer {user_token}"}
+    )
+
+    assert r.status_code == 403
+
+
+def test_get_all_drivers_admin_filter(
+    client, admin_token, driver_default, driver_default_2
+):
+    r = client.get(
+        "/drivers/admin?mode=flexible&area=Hebron",
+        headers={"Authorization": f"Bearer {admin_token}"}
+    )
+
+    assert r.status_code == 200
+    data = r.json()
+
+    assert data["total"] == 2
+    assert len(data["items"]) == 2
+
+
+def test_get_all_drivers_admin_pagination(
+    client, admin_token, driver_default, driver_default_2
+):
+    r = client.get(
+        "/drivers/admin?skip=1&limit=1",
+        headers={"Authorization": f"Bearer {admin_token}"}
+    )
+
+    assert r.status_code == 200
+    data = r.json()
+
+    assert data["total"] == 2
+    assert len(data["items"]) == 1
+    assert data["skip"] == 1
+    assert data["limit"] == 1
+    assert data["has_next"] is False
+
+
+def test_get_driver_details_admin_success(
+    client, admin_token, driver_default
+):
+    r = client.get(
+        f"/drivers/admin/{driver_default.id}",
+        headers={"Authorization": f"Bearer {admin_token}"}
+    )
+
+    assert r.status_code == 200
+    assert r.json()["id"] == driver_default.id
+    assert r.json()["role"] == "Driver"
+
+
+def test_get_driver_details_admin_not_found(client, admin_token):
+    r = client.get(
+        "/drivers/admin/999999",
+        headers={"Authorization": f"Bearer {admin_token}"}
+    )
+
+    assert r.status_code == 404
+
+
+def test_get_driver_details_admin_forbidden(
+    client, user_token, driver_default
+):
+    r = client.get(
+        f"/drivers/admin/{driver_default.id}",
+        headers={"Authorization": f"Bearer {user_token}"}
+    )
+
+    assert r.status_code == 403
