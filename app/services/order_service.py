@@ -155,13 +155,65 @@ def update_status_order (db: Session, order_id : int,user:User):
         return order
 
 
-def get_my_orders_customer (db: Session, user:User) :
-    exist_user(db,user.id)
-    return db.query(Order).filter(Order.order_owner_id == user.id).all()
+def get_my_orders_customer(
+    db: Session,
+    user: User,
+    skip: int = 0,
+    limit: int = 20
+):
+    exist_user(db, user.id)
 
-def get_my_orders_driver (db:Session, user:User) :
-    valid_driver(db,user)
-    return db.query(Order).filter(Order.driver_id == user.id).all()
+    query = db.query(Order).filter(
+        Order.order_owner_id == user.id
+    )
+
+    total = query.count()
+
+    items = (
+        query
+        .order_by(Order.created_at.desc(), Order.id.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+
+    return {
+        "items": items,
+        "total": total,
+        "skip": skip,
+        "limit": limit,
+        "has_next": skip + len(items) < total
+    }
+
+def get_my_orders_driver(
+    db: Session,
+    user: User,
+    skip: int = 0,
+    limit: int = 20
+):
+    valid_driver(db, user)
+
+    query = db.query(Order).filter(
+        Order.driver_id == user.id
+    )
+
+    total = query.count()
+
+    items = (
+        query
+        .order_by(Order.created_at.desc(), Order.id.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+
+    return {
+        "items": items,
+        "total": total,
+        "skip": skip,
+        "limit": limit,
+        "has_next": skip + len(items) < total
+    }
 
 def cancel_order (db:Session, user:User,order_id: int) :
     exist_user(db,user.id)
@@ -249,7 +301,9 @@ def valid_order_cancel_driver (db:Session,order_id:int):
 def get_all_orders_admin(
     db: Session,
     status: OrderStatus | None = None,
-    order_id: int | None = None
+    order_id: int | None = None,
+    skip: int = 0,
+    limit: int = 20
 ):
     query = db.query(Order)
 
@@ -259,7 +313,23 @@ def get_all_orders_admin(
     if order_id is not None:
         query = query.filter(Order.id == order_id)
 
-    return query.order_by(Order.created_at.desc()).all()
+    total = query.count()
+
+    items = (
+        query
+        .order_by(Order.created_at.desc(), Order.id.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+
+    return {
+        "items": items,
+        "total": total,
+        "skip": skip,
+        "limit": limit,
+        "has_next": skip + len(items) < total
+    }
 
 def get_order_details(db: Session, user: User, order_id: int):
     query = db.query(Order).filter(Order.id == order_id)
