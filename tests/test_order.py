@@ -270,21 +270,28 @@ def test_update_status_not_yours (client,token_driver_default_2,accepted_order) 
     assert r.status_code == 404
     assert r.json()["detail"] == "order not found"
 
-def test_get_my_orders_customer_successful (client,user_token):
-    r=client.get(
+def test_get_my_orders_customer_successful(client, user_token):
+    r = client.get(
         "/orders/customer",
-        headers={"Authorization" : f"Bearer {user_token}"}
+        headers={"Authorization": f"Bearer {user_token}"}
     )
 
     assert r.status_code == 200
+    assert "items" in r.json()
+    assert "total" in r.json()
+    assert "has_next" in r.json()
 
-def test_get_my_orders_driver_successful (client,token_driver_default):
-    r=client.get(
-        "/orders/customer",
-        headers={"Authorization" : f"Bearer {token_driver_default}"}
+
+def test_get_my_orders_driver_successful(client, token_driver_default):
+    r = client.get(
+        "/orders/driver",
+        headers={"Authorization": f"Bearer {token_driver_default}"}
     )
 
     assert r.status_code == 200
+    assert "items" in r.json()
+    assert "total" in r.json()
+    assert "has_next" in r.json()
 
 def test_cancel_order_successful (db_session,client,user_token,pending_order_local_2,driver_default) :
     r= client.put(
@@ -324,10 +331,11 @@ def test_get_all_orders_admin_successful(client, admin_token, pending_order_loca
     )
 
     assert r.status_code == 200
-    assert len(r.json()) > 0
+    assert "items" in r.json()
+    assert r.json()["total"] >= 1
 
     order = next(
-        item for item in r.json()
+        item for item in r.json()["items"]
         if item["id"] == pending_order_local
     )
 
@@ -347,7 +355,7 @@ def test_get_all_orders_admin_filter_status(client, admin_token, pending_order_l
     assert r.status_code == 200
     assert all(
         order["status"] == "pending"
-        for order in r.json()
+        for order in r.json()["items"]
     )
 
 
@@ -359,8 +367,9 @@ def test_get_all_orders_admin_filter_order_id(client, admin_token, pending_order
     )
 
     assert r.status_code == 200
-    assert len(r.json()) == 1
-    assert r.json()[0]["id"] == pending_order_local
+    assert len(r.json()["items"]) == 1
+    assert r.json()["items"][0]["id"] == pending_order_local
+
 
 def test_get_all_orders_admin_forbidden(client, user_token):
     r = client.get(
@@ -412,3 +421,100 @@ def test_get_order_details_not_found(client, user_token):
     )
 
     assert r.status_code == 404
+
+def test_customer_orders_pagination(
+    client,
+    user_token,
+    pending_order_local,
+    pending_order_local_2,
+    pending_order_local_3
+):
+    r = client.get(
+        "/orders/customer",
+        params={"skip": 1, "limit": 1},
+        headers={"Authorization": f"Bearer {user_token}"}
+    )
+
+    data = r.json()
+
+    assert r.status_code == 200
+    assert len(data["items"]) == 1
+    assert data["total"] == 3
+    assert data["skip"] == 1
+    assert data["limit"] == 1
+    assert data["has_next"] is True
+
+
+def test_driver_orders_pagination(
+    client,
+    token_driver_default,
+    accepted_order,
+    completed_order
+):
+    r = client.get(
+        "/orders/driver",
+        params={"skip": 1, "limit": 1},
+        headers={"Authorization": f"Bearer {token_driver_default}"}
+    )
+
+    data = r.json()
+
+    assert r.status_code == 200
+    assert len(data["items"]) == 1
+    assert data["total"] == 2
+    assert data["skip"] == 1
+    assert data["limit"] == 1
+    assert data["has_next"] is False
+
+
+def test_admin_orders_pagination(
+    client,
+    admin_token,
+    pending_order_local,
+    pending_order_local_2,
+    pending_order_local_3
+):
+    r = client.get(
+        "/orders/admin",
+        params={"skip": 1, "limit": 1},
+        headers={"Authorization": f"Bearer {admin_token}"}
+    )
+
+    data = r.json()
+
+    assert r.status_code == 200
+    assert len(data["items"]) == 1
+    assert data["total"] == 3
+    assert data["skip"] == 1
+    assert data["limit"] == 1
+    assert data["has_next"] is True
+
+
+def test_orders_pagination_invalid_skip(client, user_token):
+    r = client.get(
+        "/orders/customer",
+        params={"skip": -1},
+        headers={"Authorization": f"Bearer {user_token}"}
+    )
+
+    assert r.status_code == 422
+
+
+def test_orders_pagination_invalid_limit_zero(client, user_token):
+    r = client.get(
+        "/orders/customer",
+        params={"limit": 0},
+        headers={"Authorization": f"Bearer {user_token}"}
+    )
+
+    assert r.status_code == 422
+
+
+def test_orders_pagination_limit_exceeds_maximum(client, user_token):
+    r = client.get(
+        "/orders/customer",
+        params={"limit": 101},
+        headers={"Authorization": f"Bearer {user_token}"}
+    )
+
+    assert r.status_code == 422

@@ -1,3 +1,4 @@
+
 from pydantic import BaseModel, ConfigDict, Field
 from typing import Annotated, Union, Literal
 from app.enums.order import OrderStatus, OrderType
@@ -48,6 +49,22 @@ class AdminOrderResponse(OrderResponse):
     order_owner_id: int
     driver_id: int | None = None
     trip_id: int | None = None
+
+
+class OrderListResponse(BaseModel):
+    items: list[OrderResponse]
+    total: int
+    skip: int
+    limit: int
+    has_next: bool
+
+
+class AdminOrderListResponse(BaseModel):
+    items: list[AdminOrderResponse]
+    total: int
+    skip: int
+    limit: int
+    has_next: bool
 
 
 class OrderUpdateStatus(BaseModel):
