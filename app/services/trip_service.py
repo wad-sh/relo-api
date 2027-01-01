@@ -162,3 +162,56 @@ def validate_planned_trip (trip:Trip) :
         status_code=409,
         detail="only planned trips can be edited"
     )
+
+def get_all_trips_admin(
+    db: Session,
+    status: TripStatus | None = None,
+    route_from=None,
+    route_to=None,
+    driver_id: int | None = None,
+    skip: int = 0,
+    limit: int = 20
+):
+    query = db.query(Trip)
+
+    if status is not None:
+        query = query.filter(Trip.status == status)
+
+    if route_from is not None:
+        query = query.filter(Trip.route_from == route_from)
+
+    if route_to is not None:
+        query = query.filter(Trip.route_to == route_to)
+
+    if driver_id is not None:
+        query = query.filter(Trip.driver_id == driver_id)
+
+    total = query.count()
+
+    items = (
+        query
+        .order_by(Trip.created_at.desc(), Trip.id.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+
+    return {
+        "items": items,
+        "total": total,
+        "skip": skip,
+        "limit": limit,
+        "has_next": skip + len(items) < total
+    }
+
+
+def get_trip_details_admin(db: Session, trip_id: int):
+    trip = db.query(Trip).filter(Trip.id == trip_id).first()
+
+    if trip is None:
+        raise HTTPException(
+            status_code=404,
+            detail="trip not found"
+        )
+
+    return trip

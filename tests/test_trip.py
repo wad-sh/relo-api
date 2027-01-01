@@ -202,3 +202,76 @@ def test_delete_trip_with_orders (client,active_trip,token_driver_default,order_
     assert r.status_code == 409
     assert r.json()["detail"] == "there is orders related to this trip make them avilable first"
 
+def test_get_all_trips_admin_successful(
+    client, admin_token, active_trip, completed_trip
+):
+    r = client.get(
+        "/trips/admin",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        params={"limit": 1}
+    )
+
+    assert r.status_code == 200
+    assert r.json()["total"] == 2
+    assert len(r.json()["items"]) == 1
+    assert r.json()["skip"] == 0
+    assert r.json()["limit"] == 1
+    assert r.json()["has_next"] is True
+
+
+def test_get_all_trips_admin_filter(
+    client, admin_token, active_trip, completed_trip, driver_default
+):
+    r = client.get(
+        "/trips/admin",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        params={
+            "status": TripStatus.COMPLETED.value,
+            "route_from": Governorate.HEBRON.value,
+            "route_to": Governorate.BETHLEHEM.value,
+            "driver_id": driver_default.id
+        }
+    )
+
+    assert r.status_code == 200
+    assert r.json()["total"] == 1
+    assert r.json()["items"][0]["id"] == completed_trip
+
+
+def test_get_all_trips_admin_forbidden(client, user_token, active_trip):
+    r = client.get(
+        "/trips/admin",
+        headers={"Authorization": f"Bearer {user_token}"}
+    )
+
+    assert r.status_code == 403
+
+
+def test_get_trip_details_admin_successful(client, admin_token, completed_trip):
+    r = client.get(
+        f"/trips/admin/{completed_trip}",
+        headers={"Authorization": f"Bearer {admin_token}"}
+    )
+
+    assert r.status_code == 200
+    assert r.json()["id"] == completed_trip
+    assert r.json()["status"] == TripStatus.COMPLETED.value
+
+
+def test_get_trip_details_admin_not_found(client, admin_token):
+    r = client.get(
+        "/trips/admin/9999",
+        headers={"Authorization": f"Bearer {admin_token}"}
+    )
+
+    assert r.status_code == 404
+    assert r.json()["detail"] == "trip not found"
+
+
+def test_get_trip_details_admin_forbidden(client, user_token, active_trip):
+    r = client.get(
+        f"/trips/admin/{active_trip}",
+        headers={"Authorization": f"Bearer {user_token}"}
+    )
+
+    assert r.status_code == 403
